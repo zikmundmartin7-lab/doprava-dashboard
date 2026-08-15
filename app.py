@@ -29,6 +29,27 @@ def yoy(df, col):
     return (df.set_index("year")[col].pct_change() * 100).round(1)
 
 
+def style(fig, height=420, y_title=None, x_title=None):
+    fig.update_layout(
+        height=height,
+        template="plotly_white",
+        font=dict(size=14),
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        margin=dict(t=60, l=10, r=10, b=10),
+    )
+    fig.update_xaxes(showgrid=False)
+    fig.update_yaxes(showgrid=True, gridcolor="rgba(0,0,0,0.08)")
+    if y_title:
+        fig.update_yaxes(title_text=y_title)
+    if x_title:
+        fig.update_xaxes(title_text=x_title)
+    return fig
+
+
+ROAD_COLOR = "#E45756"
+RAIL_COLOR = "#4C78A8"
+
 tons, tkm, pax, pkm = load_data()
 
 st.title("Doprava v ČR – silnice vs. železnice")
@@ -60,38 +81,62 @@ st.header("1. Podíl silnice vs. železnice v čase")
 tons_share = road_rail_share(tons)
 tkm_share = road_rail_share(tkm)
 
-fig1 = make_subplots(rows=1, cols=2, subplot_titles=("Podíl na tunách", "Podíl na tunokilometrech"))
-for col, name, color in [("road_share", "Silnice", "#E45756"), ("rail_share", "Železnice", "#4C78A8")]:
+fig1 = make_subplots(rows=1, cols=2, subplot_titles=("Podíl na tunách", "Podíl na tunokilometrech"),
+                      horizontal_spacing=0.1)
+for col, name, color in [("road_share", "Silnice", ROAD_COLOR), ("rail_share", "Železnice", RAIL_COLOR)]:
     fig1.add_trace(go.Scatter(x=tons_share["year"], y=tons_share[col], name=name, legendgroup=name,
-                               mode="lines+markers", line=dict(color=color)), row=1, col=1)
+                               mode="lines+markers", line=dict(color=color, width=3),
+                               marker=dict(size=5)), row=1, col=1)
     fig1.add_trace(go.Scatter(x=tkm_share["year"], y=tkm_share[col], name=name, legendgroup=name,
-                               mode="lines+markers", line=dict(color=color), showlegend=False), row=1, col=2)
-fig1.update_yaxes(title_text="%", range=[0, 100])
-fig1.update_layout(height=420, template="plotly_white", margin=dict(t=40))
+                               mode="lines+markers", line=dict(color=color, width=3),
+                               marker=dict(size=5), showlegend=False), row=1, col=2)
+fig1.update_yaxes(range=[0, 100], ticksuffix="%")
+style(fig1)
 st.plotly_chart(fig1, use_container_width=True)
 
 st.header("2. Absolutní objemy nákladní dopravy podle druhu")
-fig2 = make_subplots(rows=1, cols=2, subplot_titles=("Přeprava věcí (tis. tun)", "Přepravní výkon (mil. tkm)"))
-for col, name, color in [("rail", "Železnice", "#4C78A8"), ("road", "Silnice", "#E45756")]:
+fig2 = make_subplots(rows=1, cols=2, subplot_titles=("Přeprava věcí (tis. tun)", "Přepravní výkon (mil. tkm)"),
+                      horizontal_spacing=0.1)
+for col, name, color in [("rail", "Železnice", RAIL_COLOR), ("road", "Silnice", ROAD_COLOR)]:
     fig2.add_trace(go.Scatter(x=tons["year"], y=tons[col], name=name, legendgroup=name,
-                               mode="lines+markers", line=dict(color=color)), row=1, col=1)
+                               mode="lines+markers", line=dict(color=color, width=3),
+                               marker=dict(size=5)), row=1, col=1)
     fig2.add_trace(go.Scatter(x=tkm["year"], y=tkm[col], name=name, legendgroup=name,
-                               mode="lines+markers", line=dict(color=color), showlegend=False), row=1, col=2)
+                               mode="lines+markers", line=dict(color=color, width=3),
+                               marker=dict(size=5), showlegend=False), row=1, col=2)
 fig2.add_vrect(x0=2019.5, x1=2020.5, fillcolor="gray", opacity=0.15, line_width=0,
-               annotation_text="posun struktury přepravy (covid)", annotation_position="top left", row=1, col=2)
-fig2.update_layout(height=420, template="plotly_white", margin=dict(t=40))
+               annotation_text="posun struktury (covid)", annotation_position="top left", row=1, col=2)
+style(fig2)
 st.plotly_chart(fig2, use_container_width=True)
 
 st.header("3. Vývoj počtu cestujících podle druhu dopravy")
-modes = ["rail", "bus", "urban", "individual_car"]
-labels = {"rail": "Železnice", "bus": "Autobus", "urban": "MHD", "individual_car": "Individuální auto"}
-fig3 = go.Figure()
-for m in modes:
-    fig3.add_trace(go.Scatter(x=pax["year"], y=pax[m], name=labels[m], mode="lines+markers"))
-fig3.add_vrect(x0=2019.5, x1=2021.5, fillcolor="gray", opacity=0.15, line_width=0,
-               annotation_text="covid", annotation_position="top left")
-fig3.update_layout(xaxis_title="Rok", yaxis_title="mil. osob", template="plotly_white", height=420, margin=dict(t=20))
-st.plotly_chart(fig3, use_container_width=True)
+st.caption(
+    "Rozděleno na dva grafy podle řádu velikosti (MHD a auto v tisících mil. osob, "
+    "vlak a autobus v řádu stovek) – ve společném grafu by menší druhy dopravy splynuly s osou."
+)
+LABELS = {"rail": "Železnice", "bus": "Autobus", "urban": "MHD", "individual_car": "Individuální auto"}
+COLORS = {"rail": "#4C78A8", "bus": "#F58518", "urban": "#54A24B", "individual_car": "#B279A2"}
+
+c1, c2 = st.columns(2)
+
+fig3a = go.Figure()
+for m in ["urban", "individual_car"]:
+    fig3a.add_trace(go.Scatter(x=pax["year"], y=pax[m], name=LABELS[m], mode="lines+markers",
+                                line=dict(color=COLORS[m], width=3), marker=dict(size=5)))
+fig3a.add_vrect(x0=2019.5, x1=2021.5, fillcolor="gray", opacity=0.15, line_width=0)
+style(fig3a, height=380, y_title="mil. osob")
+fig3a.update_layout(title=dict(text="MHD a individuální auto", font=dict(size=15)))
+c1.plotly_chart(fig3a, use_container_width=True)
+
+fig3b = go.Figure()
+for m in ["rail", "bus"]:
+    fig3b.add_trace(go.Scatter(x=pax["year"], y=pax[m], name=LABELS[m], mode="lines+markers",
+                                line=dict(color=COLORS[m], width=3), marker=dict(size=5)))
+fig3b.add_vrect(x0=2019.5, x1=2021.5, fillcolor="gray", opacity=0.15, line_width=0)
+style(fig3b, height=380, y_title="mil. osob")
+fig3b.update_layout(title=dict(text="Železnice a autobus", font=dict(size=15)))
+c2.plotly_chart(fig3b, use_container_width=True)
+st.caption("Šedý pás = covidové roky 2020–2021.")
 
 st.subheader("Veřejná vs. individuální doprava (podíl na výkonu v oskm)")
 pkm_share = pkm[["year"]].copy()
@@ -100,10 +145,11 @@ pkm_share["public_share"] = pkm["public_total"] / base * 100
 pkm_share["individual_share"] = pkm["individual_car"] / base * 100
 fig4 = go.Figure()
 fig4.add_trace(go.Scatter(x=pkm_share["year"], y=pkm_share["individual_share"], name="Individuální auto",
-                           mode="lines+markers", stackgroup="one"))
+                           mode="lines", stackgroup="one", line=dict(color="#B279A2", width=0.5)))
 fig4.add_trace(go.Scatter(x=pkm_share["year"], y=pkm_share["public_share"], name="Veřejná doprava",
-                           mode="lines+markers", stackgroup="one"))
-fig4.update_layout(yaxis_title="%", yaxis_range=[0, 100], template="plotly_white", height=380, margin=dict(t=20))
+                           mode="lines", stackgroup="one", line=dict(color=RAIL_COLOR, width=0.5)))
+fig4.update_yaxes(range=[0, 100], ticksuffix="%")
+style(fig4, height=380)
 st.plotly_chart(fig4, use_container_width=True)
 
 st.header("4. Meziroční změny (YoY)")
@@ -116,11 +162,22 @@ yoy_summary = pd.DataFrame({
 })
 st.dataframe(yoy_summary, use_container_width=True)
 
-fig5 = go.Figure()
-for col in yoy_summary.columns:
-    fig5.add_trace(go.Bar(x=yoy_summary.index, y=yoy_summary[col], name=col))
-fig5.update_layout(barmode="group", yaxis_title="% změna", template="plotly_white", height=420, margin=dict(t=20))
+fig5 = make_subplots(rows=2, cols=2, subplot_titles=list(yoy_summary.columns), vertical_spacing=0.15,
+                      horizontal_spacing=0.08)
+positions = [(1, 1), (1, 2), (2, 1), (2, 2)]
+for (row, col_pos), metric in zip(positions, yoy_summary.columns):
+    values = yoy_summary[metric]
+    bar_colors = ["#54A24B" if v >= 0 else "#E45756" for v in values]
+    fig5.add_trace(
+        go.Bar(x=values.index, y=values, marker_color=bar_colors, showlegend=False,
+               hovertemplate="%{x}: %{y:.1f}%<extra></extra>"),
+        row=row, col=col_pos,
+    )
+    fig5.update_yaxes(ticksuffix="%", row=row, col=col_pos, showgrid=True, gridcolor="rgba(0,0,0,0.08)")
+    fig5.update_xaxes(showgrid=False, row=row, col=col_pos)
+fig5.update_layout(height=520, template="plotly_white", font=dict(size=13), margin=dict(t=50, l=10, r=10, b=10))
 st.plotly_chart(fig5, use_container_width=True)
+st.caption("Zeleně = meziroční růst, červeně = pokles.")
 
 st.header("5. Souhrnný přehled (poslední dostupný rok vs. výchozí rok)")
 
